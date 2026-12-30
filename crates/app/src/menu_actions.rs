@@ -66,11 +66,9 @@ pub fn context(store: &dyn Store, id: ThreadId, accounts: &[Account]) -> Result<
     };
     let in_role = |role| current.contains(&FolderId(role_id(role)));
     // A new reply to a deleted thread joins the messages in the Trash: the thread can be deleted
-    // again while one of its messages is outside Trash and Spam.
-    let gone = [role_id(FolderRole::Trash), role_id(FolderRole::Spam)].map(FolderId);
-    let can_delete = messages
-        .iter()
-        .any(|(m, _)| !m.folders.iter().any(|f| gone.contains(f)));
+    // again while one of its messages is outside the Trash. Delete in Spam moves to the Trash too.
+    let trash = FolderId(role_id(FolderRole::Trash));
+    let can_delete = messages.iter().any(|(m, _)| !m.folders.contains(&trash));
     let mut destinations: Vec<_> = folders
         .iter()
         .filter_map(|f| destination(f, account).map(|(order, key)| (order, key, f)))
@@ -177,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn a_thread_can_be_deleted_until_all_its_messages_are_in_trash_or_spam() {
+    fn a_thread_can_be_deleted_until_all_its_messages_are_in_the_trash() {
         let mut store = SqliteStore::in_memory().unwrap();
         let mut account = crate::service::gmail_api_account("me@example.com", "Work", 2);
         account.id = store.add_account(&account).unwrap();
@@ -214,8 +212,10 @@ mod tests {
             (vec![vec![trash], vec![inbox]], true),
             (vec![vec![spam], vec![inbox]], true),
             (vec![vec![trash], vec![]], true),
+            (vec![vec![spam]], true),
+            (vec![vec![spam], vec![spam]], true),
+            (vec![vec![trash], vec![spam]], true),
             (vec![vec![trash], vec![trash]], false),
-            (vec![vec![trash], vec![spam]], false),
         ]
         .into_iter()
         .enumerate()
