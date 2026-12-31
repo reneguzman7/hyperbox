@@ -1,0 +1,80 @@
+# Only for this fork: the project's gate, Qt and the QML tests too, on GitHub's own runner in the
+# project's CI image. It lives on `ci/*` branches and never goes into a pull request.
+# A push to `ci/<name>` checks the branch `fix/<name>`, exactly as it would go into the pull request.
+name: Fork gate
+on:
+  push:
+    branches: ["ci/**"]
+permissions:
+  contents: read
+concurrency:
+  group: fork-gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+          persist-credentials: false
+      - name: Branch to check
+        run: echo "FIX=fix/${GITHUB_REF_NAME#ci/}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FIX }}
+          path: src
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with the project's main, not the fork's
+        run: |
+          git -C src fetch -q https://github.com/daedlock/hyperbox.git +main:refs/remotes/origin/main
+          git -C src diff --stat origin/main...HEAD
+      - name: Room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          mkdir -p cache out && df -h /
+      - name: Image
+        run: docker build -q -t hyperbox-ci src/packaging/ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            cache/cargo/registry
+            cache/sccache
+          key: fork-gate-${{ github.run_id }}
+          restore-keys: fork-gate-
+      - name: Runner script
+        run: |
+          cat > in-image <<'S'
+          #!/bin/bash
+          exec docker run --rm --init -v "$PWD/src:/src" -v "$PWD/cache:/cache" -v "$PWD/ci/fork-ci:/fork-ci:ro" -v "$PWD/out:/out" \
+            -e CARGO_TERM_COLOR=always -e CARGO_BUILD_JOBS=4 -e SCCACHE_CACHE_SIZE=5G -e HYPERBOX_QML_JOBS=2 \
+            hyperbox-ci bash -c 'git config --global --add safe.directory /src; exec bash "$@"' _ "$@"
+          S
+          chmod +x in-image
+      - name: The new tests and the screenshots
+        id: fix
+        run: ./in-image /fork-ci/fix.sh
+      - name: The new tests fail without the fix
+        if: ${{ !cancelled() && steps.fix.outcome == 'success' }}
+        run: ./in-image /fork-ci/broken.sh
+      - name: Gate
+        if: ${{ !cancelled() }}
+        run: ./in-image -c 'python3 tools/ci.py'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: out
+          if-no-files-found: ignore
+      - name: Cache size
+        if: always()
+        run: sudo chown -R "$USER" cache && du -sh cache/* && df -h /
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            cache/cargo/registry
+            cache/sccache
+          key: fork-gate-${{ github.run_id }}
