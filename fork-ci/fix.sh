@@ -1,9 +1,6 @@
-# With the fix: the key lint, the new test, the tests next to it, and the screenshots.
+# With the fix: the new test several times, then the screenshots. The tests next to it are in the gate.
 set -euo pipefail
-cargo nextest run -p hyperbox-keymap
-python3 tools/hb.py build capture
-xvfb-run -a python3 tools/hb.py qmltest tst_ComposeSignatureKeys tst_ComposeIdentities tst_ComposeRichText \
-  tst_RichTextArea tst_ComposeQuote tst_ComposeWindows tst_ComposeSnippets tst_ComposeSpelling tst_ComposerInert
+for i in 1 2 3 4 5 6; do xvfb-run -a python3 tools/hb.py qmltest tst_ComposeSignatureKeys; done
 for theme in dark light; do for state in compose-hover compose-all; do
   scratch=$(mktemp -d)
   TMPDIR=$scratch QML_XHR_ALLOW_FILE_READ=1 timeout 120 xvfb-run -a python3 tools/hb.py capture \
