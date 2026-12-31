@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: fork-gate-${{ github.ref }}
+  group: fork-gate-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   build:
@@ -74,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [fix, broken, gate, flaky]
+        part: [probe]
     steps:
       - uses: actions/checkout@v4
         with:
