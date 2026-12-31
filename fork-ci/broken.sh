@@ -1,6 +1,8 @@
 # Each part of the fix taken out on its own: the new test must fail. QML is read from the source, so no build.
 set -uo pipefail
 missed=0
+# A failure below means something only if the test passes with the whole fix.
+xvfb-run -a python3 tools/hb.py qmltest tst_ComposeSignatureKeys || exit 1
 broken() { # file, text, instead
   cp "$1" /tmp/fixed.qml
   python3 - "$@" <<'P' || exit 1
@@ -24,7 +26,8 @@ broken $block 'root.clicked() }' 'root.forceActiveFocus() }'
 broken $block 'if (!bar.visible || !bar.contains(bar.mapFromItem(root, point.position))) root.clicked()' 'root.clicked()'
 broken $block 'if (event.accepted) removeClicked()' ''
 broken crates/app/qml/ComposeFlow.qml 'if (formOf(x).signatureItem?.focusInside) editorOf(x).forceActiveFocus(Qt.OtherFocusReason)' ''
-broken $form 'function onClicked() { bodyEdit.selectBlock() }' ''
+broken $form 'bodyEdit.selectBlock()' ''
+broken $form $'bodyEdit.cursorPosition = bodyEdit.length\n                            bodyEdit.selectBlock()' 'bodyEdit.selectBlock()'
 broken $form 'onBlockRemoved: control.signatureItem?.removeClicked()' ''
 broken $reply 'function onClicked() { body.selectBlock() }' ''
 broken $reply 'onBlockRemoved: root.signatureItem?.removeClicked()' ''
