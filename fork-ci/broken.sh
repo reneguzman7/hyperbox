@@ -22,8 +22,7 @@ form=crates/ui/qml/overlays/ComposeForm.qml
 reply=crates/ui/qml/mail/InlineReply.qml
 area=crates/ui/qml/mail/RichTextArea.qml
 # The bug of the review: a click gives the block the focus, and what is typed is lost.
-broken $block 'root.clicked() }' 'root.forceActiveFocus() }'
-broken $block 'if (!bar.visible || !bar.contains(bar.mapFromItem(root, point.position))) root.clicked()' 'root.clicked()'
+broken $block 'onTapped: root.clicked()' 'onTapped: root.forceActiveFocus()'
 broken $block 'if (event.accepted) removeClicked()' ''
 broken crates/app/qml/ComposeFlow.qml 'if (formOf(x).signatureItem?.focusInside) editorOf(x).forceActiveFocus(Qt.OtherFocusReason)' ''
 broken $form 'bodyEdit.selectBlock()' ''

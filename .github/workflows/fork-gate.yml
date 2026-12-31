@@ -74,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [fix, broken, gate]
+        part: [fix, broken, gate, bar]
     steps:
       - uses: actions/checkout@v4
         with:
