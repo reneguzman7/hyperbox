@@ -53,7 +53,7 @@ jobs:
       - name: Test host
         if: steps.host.outputs.cache-hit != 'true'
         run: |
-          docker build -q -t hyperbox-ci src/packaging/ci
+          for try in 1 2 3; do docker build -q -t hyperbox-ci src/packaging/ci && break; [ $try = 3 ] && exit 1; sleep 20; done
           docker run --rm --init -v "$PWD/src:/src" -v "$PWD/cache:/cache" -e CARGO_BUILD_JOBS=4 -e SCCACHE_CACHE_SIZE=5G hyperbox-ci \
             bash -c 'git config --global --add safe.directory /src; python3 tools/hb.py build capture'
           sudo chown -R "$USER" cache
@@ -90,7 +90,8 @@ jobs:
           key: ${{ needs.build.outputs.key }}
           fail-on-cache-miss: true
       - name: Image
-        run: docker build -q -t hyperbox-ci src/packaging/ci
+        run: |
+          for try in 1 2 3; do docker build -q -t hyperbox-ci src/packaging/ci && break; [ $try = 3 ] && exit 1; sleep 20; done
       - name: ${{ matrix.part }}
         run: |
           mkdir -p cache out && mv host cache/target
